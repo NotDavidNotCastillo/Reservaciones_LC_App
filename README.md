@@ -1,4 +1,4 @@
-# rlc_app
+# Reservaciones_LC_App
 
 A new Flutter project.
 

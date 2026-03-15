@@ -28,14 +28,31 @@ class _LoginScreenState extends State<LoginScreen> {
             children: [
               const SizedBox(height: 50),
               // Logo o ícono
-              Icon(
-                Icons.tour,
-                size: 100,
-                color: AppTheme.primaryColor,
+              Stack(
+                alignment: Alignment.center,
+                children: [
+                  // Background circle (slightly larger)
+                  Container(
+                    width:
+                        (MediaQuery.of(context).size.height * 0.35) +
+                        20, // Added padding
+                    height: (MediaQuery.of(context).size.height * 0.35) + 20,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: const Color.fromARGB(255, 133, 145, 154),
+                    ),
+                  ),
+                  // Image on top
+                  Image.network(
+                    'https://www.reservacioneslaceiba.com/wp-content/uploads/2020/10/RESERVACIONES.png',
+                    width: double.infinity,
+                    height: MediaQuery.of(context).size.height * 0.25,
+                  ),
+                ],
               ),
               const SizedBox(height: 20),
               Text(
-                'Bienvenido a TurismoApp',
+                'Bienvenido a Reservaciones La Ceiba',
                 style: AppTheme.titleStyle,
                 textAlign: TextAlign.center,
               ),
@@ -106,7 +123,8 @@ class _LoginScreenState extends State<LoginScreen> {
                           Navigator.pushReplacement(
                             context,
                             MaterialPageRoute(
-                                builder: (context) => const HomeScreen()),
+                              builder: (context) => const HomeScreen(),
+                            ),
                           );
                         }
                       },
@@ -134,7 +152,8 @@ class _LoginScreenState extends State<LoginScreen> {
                             Navigator.push(
                               context,
                               MaterialPageRoute(
-                                  builder: (context) => const RegisterScreen()),
+                                builder: (context) => const RegisterScreen(),
+                              ),
                             );
                           },
                           child: const Text('Regístrate'),

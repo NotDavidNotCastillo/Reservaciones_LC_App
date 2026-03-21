@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:table_calendar/table_calendar.dart';
 import '../themes/app_theme.dart';
 import '../providers/app_provider.dart';
@@ -22,6 +23,69 @@ class _AdminDisponibilidadScreenState
   Map<String, Map<String, dynamic>> _disponibilidad = {};
   bool _cargando = false;
   DateTime? _fechaSeleccionada;
+  RealtimeChannel? _canal; // ← NUEVO
+
+  @override
+  void dispose() {
+    _canal?.unsubscribe(); // ← NUEVO
+    super.dispose();
+  }
+
+  // ── Tiempo real: recarga el mes cuando cambia disponibilidad ──────────────
+  void _suscribirRealtime(String destinoId) {
+    _canal?.unsubscribe();
+    _canal = Supabase.instance.client
+        .channel('disponibilidad_$destinoId')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'disponibilidad',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'destino_id',
+            value: destinoId,
+          ),
+          callback: (payload) {
+            final nuevo = payload.newRecord;
+            final fecha = nuevo['fecha'] as String?;
+            if (fecha != null && mounted) {
+              setState(() {
+                _disponibilidad[fecha] = {
+                  'destino_id': nuevo['destino_id'],
+                  'cupos_total': nuevo['cupos_total'] ?? 10,
+                  'cupos_reservados': nuevo['cupos_reservados'] ?? 0,
+                  'bloqueado': nuevo['bloqueado'] ?? false,
+                };
+              });
+            }
+          },
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.update,
+          schema: 'public',
+          table: 'disponibilidad',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'destino_id',
+            value: destinoId,
+          ),
+          callback: (payload) {
+            final actualizado = payload.newRecord;
+            final fecha = actualizado['fecha'] as String?;
+            if (fecha != null && mounted) {
+              setState(() {
+                _disponibilidad[fecha] = {
+                  'destino_id': actualizado['destino_id'],
+                  'cupos_total': actualizado['cupos_total'] ?? 10,
+                  'cupos_reservados': actualizado['cupos_reservados'] ?? 0,
+                  'bloqueado': actualizado['bloqueado'] ?? false,
+                };
+              });
+            }
+          },
+        )
+        .subscribe();
+  }
 
   Future<void> _cargarDisponibilidad() async {
     if (_destinoSeleccionado == null) return;
@@ -88,7 +152,6 @@ class _AdminDisponibilidadScreenState
               ),
               const SizedBox(height: 8),
 
-              // Cupos reservados (info)
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
@@ -105,7 +168,6 @@ class _AdminDisponibilidadScreenState
               ),
               const SizedBox(height: 16),
 
-              // Cupos totales
               Text('Cupos totales:',
                   style: GoogleFonts.poppins(
                       fontSize: 14, fontWeight: FontWeight.w600)),
@@ -137,7 +199,6 @@ class _AdminDisponibilidadScreenState
               ]),
               const SizedBox(height: 16),
 
-              // Bloquear fecha
               SwitchListTile(
                 title: Text('Bloquear esta fecha',
                     style: GoogleFonts.poppins(
@@ -154,7 +215,6 @@ class _AdminDisponibilidadScreenState
               ),
               const SizedBox(height: 16),
 
-              // Guardar
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
@@ -164,11 +224,13 @@ class _AdminDisponibilidadScreenState
                     await DisponibilidadService.bloquearFecha(
                         _destinoSeleccionado!.id, fecha, bloqueado);
                     if (ctx.mounted) Navigator.pop(ctx);
+                    // El canal RT actualizará el calendario automáticamente
+                    // pero hacemos fetch de respaldo por si acaso
                     await _cargarDisponibilidad();
                   },
                   child: Text('Guardar cambios',
-                      style: GoogleFonts.poppins(
-                          fontWeight: FontWeight.w600)),
+                      style:
+                          GoogleFonts.poppins(fontWeight: FontWeight.w600)),
                 ),
               ),
               const SizedBox(height: 24),
@@ -195,7 +257,26 @@ class _AdminDisponibilidadScreenState
         elevation: 0,
       ),
       body: Column(children: [
-        // ── SELECTOR DE DESTINO ─────────────────────────────────────────
+        // ── Indicador tiempo real (solo visible si hay destino seleccionado) ──
+        if (_destinoSeleccionado != null)
+          Container(
+            width: double.infinity,
+            color: AppTheme.verdeBosque.withOpacity(0.08),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            child: Row(children: [
+              Container(
+                width: 8, height: 8,
+                decoration: const BoxDecoration(
+                    color: AppTheme.verdeBosque, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 8),
+              Text('Calendario sincronizado en tiempo real',
+                  style: GoogleFonts.poppins(
+                      fontSize: 11, color: AppTheme.verdeBosque)),
+            ]),
+          ),
+
+        // ── SELECTOR DE DESTINO ─────────────────────────────────────────────
         Container(
           color: Colors.white,
           padding: const EdgeInsets.all(16),
@@ -203,18 +284,17 @@ class _AdminDisponibilidadScreenState
             value: _destinoSeleccionado,
             decoration: InputDecoration(
               labelText: 'Seleccionar destino',
-              labelStyle:
-                  GoogleFonts.poppins(color: AppTheme.grisTexto),
-              border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12)),
-              prefixIcon: const Icon(Icons.place,
-                  color: AppTheme.verdeBosque),
+              labelStyle: GoogleFonts.poppins(color: AppTheme.grisTexto),
+              border:
+                  OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              prefixIcon:
+                  const Icon(Icons.place, color: AppTheme.verdeBosque),
             ),
             items: destinos
                 .map((d) => DropdownMenuItem(
                       value: d,
-                      child: Text(d.nombre,
-                          style: GoogleFonts.poppins(fontSize: 14)),
+                      child:
+                          Text(d.nombre, style: GoogleFonts.poppins(fontSize: 14)),
                     ))
                 .toList(),
             onChanged: (d) {
@@ -222,7 +302,10 @@ class _AdminDisponibilidadScreenState
                 _destinoSeleccionado = d;
                 _disponibilidad = {};
               });
-              _cargarDisponibilidad();
+              if (d != null) {
+                _suscribirRealtime(d.id); // ← NUEVO: suscribir al cambiar destino
+                _cargarDisponibilidad();
+              }
             },
           ),
         ),
@@ -236,10 +319,10 @@ class _AdminDisponibilidadScreenState
                   const Icon(Icons.calendar_month,
                       size: 64, color: AppTheme.grisClaro),
                   const SizedBox(height: 16),
-                  Text('Selecciona un destino para\ngestionar su disponibilidad',
+                  Text(
+                      'Selecciona un destino para\ngestionar su disponibilidad',
                       textAlign: TextAlign.center,
-                      style: GoogleFonts.poppins(
-                          color: AppTheme.grisTexto)),
+                      style: GoogleFonts.poppins(color: AppTheme.grisTexto)),
                 ],
               ),
             ),
@@ -248,7 +331,7 @@ class _AdminDisponibilidadScreenState
           Expanded(
             child: SingleChildScrollView(
               child: Column(children: [
-                // ── LEYENDA ───────────────────────────────────────────────
+                // ── LEYENDA ─────────────────────────────────────────────────
                 Container(
                   color: Colors.white,
                   padding: const EdgeInsets.symmetric(
@@ -265,7 +348,7 @@ class _AdminDisponibilidadScreenState
                   ),
                 ),
 
-                // ── CALENDARIO ────────────────────────────────────────────
+                // ── CALENDARIO ──────────────────────────────────────────────
                 Container(
                   color: Colors.white,
                   padding: const EdgeInsets.all(8),
@@ -277,15 +360,14 @@ class _AdminDisponibilidadScreenState
                       : TableCalendar(
                           firstDay: DateTime.now()
                               .subtract(const Duration(days: 365)),
-                          lastDay: DateTime.now()
-                              .add(const Duration(days: 365)),
+                          lastDay:
+                              DateTime.now().add(const Duration(days: 365)),
                           focusedDay: _mesFoco,
                           selectedDayPredicate: (day) =>
                               _fechaSeleccionada != null &&
                               isSameDay(day, _fechaSeleccionada!),
                           onDaySelected: (sel, _) {
-                            setState(
-                                () => _fechaSeleccionada = sel);
+                            setState(() => _fechaSeleccionada = sel);
                             _mostrarEditorFecha(sel);
                           },
                           onPageChanged: (fecha) {
@@ -293,13 +375,11 @@ class _AdminDisponibilidadScreenState
                             _cargarDisponibilidad();
                           },
                           calendarBuilders: CalendarBuilders(
-                            defaultBuilder: (ctx, day, _) =>
-                                _DiaAdmin(
+                            defaultBuilder: (ctx, day, _) => _DiaAdmin(
                               dia: day,
                               color: _colorFecha(day),
-                              info: _disponibilidad[day
-                                  .toIso8601String()
-                                  .substring(0, 10)],
+                              info: _disponibilidad[
+                                  day.toIso8601String().substring(0, 10)],
                             ),
                           ),
                           calendarStyle: const CalendarStyle(
@@ -312,15 +392,14 @@ class _AdminDisponibilidadScreenState
                             formatButtonVisible: false,
                             titleCentered: true,
                             titleTextStyle: GoogleFonts.poppins(
-                                fontWeight: FontWeight.w600,
-                                fontSize: 15),
+                                fontWeight: FontWeight.w600, fontSize: 15),
                           ),
                         ),
                 ),
 
                 const SizedBox(height: 16),
 
-                // ── RESUMEN DEL MES ───────────────────────────────────────
+                // ── RESUMEN DEL MES ─────────────────────────────────────────
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Column(
@@ -387,8 +466,8 @@ class _AdminDisponibilidadScreenState
           Container(
               width: 12,
               height: 12,
-              decoration: BoxDecoration(
-                  color: color, shape: BoxShape.circle)),
+              decoration:
+                  BoxDecoration(color: color, shape: BoxShape.circle)),
           const SizedBox(width: 4),
           Text(texto,
               style: GoogleFonts.poppins(
@@ -411,8 +490,7 @@ class _DiaAdmin extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final libres = info != null
-        ? (info!['cupos_total'] as int) -
-            (info!['cupos_reservados'] as int)
+        ? (info!['cupos_total'] as int) - (info!['cupos_reservados'] as int)
         : null;
 
     return Container(
@@ -463,8 +541,7 @@ class _TarjetaResumen extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         boxShadow: [
           BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 8)
+              color: Colors.black.withValues(alpha: 0.05), blurRadius: 8)
         ],
       ),
       child: Column(children: [
@@ -472,13 +549,10 @@ class _TarjetaResumen extends StatelessWidget {
         const SizedBox(height: 6),
         Text(valor,
             style: GoogleFonts.poppins(
-                fontSize: 22,
-                fontWeight: FontWeight.w700,
-                color: color)),
+                fontSize: 22, fontWeight: FontWeight.w700, color: color)),
         Text(titulo,
             style: GoogleFonts.poppins(
-                fontSize: 10,
-                color: AppTheme.grisTexto),
+                fontSize: 10, color: AppTheme.grisTexto),
             textAlign: TextAlign.center),
       ]),
     );

@@ -2,7 +2,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 class SupabaseService {
   static const String url = 'https://yzrcqhjqimnutlgnyjpn.supabase.co';
-  static const String anonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl6cmNxaGpxaW1udXRsZ255anBuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM5NzQxNTAsImV4cCI6MjA4OTU1MDE1MH0.kTUcsp0Saxod7ydB_Kubl767XJoBZBu2_sl4bHvOxP8';
+  static const String anonKey = 'okgglhwisfkxyttqoxxa';
 
   static SupabaseClient get client => Supabase.instance.client;
 

@@ -45,7 +45,9 @@ class NotificacionesScreen extends StatelessWidget {
         title: Text('Notificaciones', style: GoogleFonts.poppins(fontWeight: FontWeight.w700)),
         backgroundColor: Colors.white, elevation: 0,
         actions: [TextButton(
-          onPressed: () { for (var n in provider.notificaciones) provider.marcarNotificacionLeida(n.id); },
+          onPressed: () { for (var n in provider.notificaciones) {
+            provider.marcarNotificacionLeida(n.id);
+          } },
           child: Text('Marcar todas', style: GoogleFonts.poppins(color: AppTheme.verdeBosque, fontSize: 13)))],
       ),
       body: provider.notificaciones.isEmpty

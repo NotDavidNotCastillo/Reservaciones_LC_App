@@ -377,8 +377,10 @@ class _ComprobanteCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 8),
-              _fila('Reserva',
-                  '#${(comprobante['reserva_id'] ?? '').toString().substring(0, 8)}'),
+              _fila('Reserva', () {
+  final rid = (comprobante['reserva_id'] ?? '').toString();
+  return '#${rid.length >= 8 ? rid.substring(0, 8) : rid}';
+}()),
               _fila('Banco', comprobante['banco'] ?? '-'),
               _fila('Referencia', comprobante['numero_referencia'] ?? '-'),
               _fila('Monto',

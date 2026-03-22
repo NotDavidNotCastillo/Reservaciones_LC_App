@@ -94,13 +94,13 @@ class MetodosPagoScreen extends StatelessWidget {
         title: Text('Agregar metodo de pago', style: GoogleFonts.poppins(fontWeight: FontWeight.w700)),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           DropdownButtonFormField<String>(
-            value: tipo,
+            initialValue: tipo,
             decoration: InputDecoration(labelText: 'Tipo',
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(8))),
-            items: [
-              const DropdownMenuItem(value: 'tarjeta', child: Text('Tarjeta de credito/debito')),
-              const DropdownMenuItem(value: 'banco', child: Text('Transferencia bancaria')),
-              const DropdownMenuItem(value: 'efectivo', child: Text('Efectivo')),
+            items: const [
+              DropdownMenuItem(value: 'tarjeta', child: Text('Tarjeta de credito/debito')),
+              DropdownMenuItem(value: 'banco', child: Text('Transferencia bancaria')),
+              DropdownMenuItem(value: 'efectivo', child: Text('Efectivo')),
             ],
             onChanged: (v) => setS(() => tipo = v!),
           ),

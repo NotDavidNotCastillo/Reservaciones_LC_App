@@ -19,7 +19,12 @@ class PerfilScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<AppProvider>();
-    final u = provider.usuarioActual!;
+    final u = provider.usuarioActual;
+    // final u = provider.usuarioActual!;
+
+    if (u == null ){
+      return const Text('Usuario no encontrado'); 
+    }
 
     return Scaffold(
       backgroundColor: AppTheme.fondoClaro,

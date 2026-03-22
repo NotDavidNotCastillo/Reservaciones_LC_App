@@ -255,8 +255,10 @@ class _DestinoSearchDelegate extends SearchDelegate {
             d.nombre.toLowerCase().contains(query.toLowerCase()) ||
             d.ubicacion.toLowerCase().contains(query.toLowerCase())).toList();
 
-    if (r.isEmpty) return Center(child: Text('Sin resultados para "$query"',
+    if (r.isEmpty) {
+      return Center(child: Text('Sin resultados para "$query"',
         style: GoogleFonts.poppins(color: AppTheme.grisTexto)));
+    }
 
     return ListView.builder(
       padding: const EdgeInsets.all(16),
